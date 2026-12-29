@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<!--
+  Topspin 3D — Bright Monotone Comic Table Tennis
+  IMPORTANT: Launch over a local HTTP server (e.g., run .\serve.ps1 on Windows,
+  `python -m http.server`, or use Antigravity preview) because browser ES-module
+  importmaps require HTTP(S) rather than file:// URLs.
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>TOPSPIN // MONOTONE TABLE TENNIS</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="viewport-frame">
+    <!-- Manga frame corner accents -->
+    <div class="corner corner-tl" aria-hidden="true"></div>
+    <div class="corner corner-tr" aria-hidden="true"></div>
+    <div class="corner corner-bl" aria-hidden="true"></div>
+    <div class="corner corner-br" aria-hidden="true"></div>
+
+    <!-- 3D WebGL viewport -->
+    <canvas id="webgl-canvas"></canvas>
+
+    <!-- Full-viewport 2D Manga Impact-Frame Overlay -->
+    <canvas id="impact-canvas"></canvas>
+
+    <!-- Top Bright Monotone Comic HUD -->
+    <header id="hud" aria-label="Match HUD">
+      <!-- Scoreboard -->
+      <section class="hud-card score-card">
+        <div class="score-row">
+          <div class="score-side">
+            <span class="side-label">PLAYER <span class="serve-dot" id="serve-dot-player" title="Serving"></span></span>
+            <span class="score-num" id="score-player">0</span>
+          </div>
+          <div class="score-divider">VS</div>
+          <div class="score-side score-side-right">
+            <span class="side-label"><span class="serve-dot" id="serve-dot-bot" title="Serving"></span> BOT</span>
+            <span class="score-num" id="score-bot">0</span>
+          </div>
+        </div>
+        <div class="score-meta">
+          <span id="match-rule-note">FIRST TO 11 · WIN BY 2</span>
+          <span id="rally-counter">RALLY: 0</span>
+        </div>
+      </section>
+
+      <!-- Difficulty selector (defaults to Super Reflex) -->
+      <nav class="hud-card diff-card" aria-label="Bot Difficulty">
+        <div class="card-kicker">BOT AI</div>
+        <div class="diff-group" id="diff-group">
+          <button type="button" class="diff-btn" data-diff="hard">HARD</button>
+          <button type="button" class="diff-btn active" data-diff="superReflex">SUPER REFLEX</button>
+          <button type="button" class="diff-btn" data-diff="nightmare">NIGHTMARE</button>
+        </div>
+      </nav>
+
+      <!-- Live telemetry & controls -->
+      <section class="hud-card telemetry-card">
+        <div class="telemetry-grid">
+          <div class="stat-pill">
+            <span class="stat-label">SPEED</span>
+            <span class="stat-value"><span id="hud-speed">0</span> <small>km/h</small></span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">SPIN</span>
+            <span class="stat-value"><span id="hud-rpm">0</span> <small>RPM</small></span>
+          </div>
+        </div>
+        <div class="telemetry-actions">
+          <span class="spin-badge" id="spin-badge">FLAT •</span>
+          <button type="button" class="ink-btn" id="rematch-btn">REMATCH</button>
+          <button type="button" class="ink-btn" id="mute-btn" aria-pressed="false">SFX ON</button>
+        </div>
+      </section>
+    </header>
+
+    <!-- 0.50s Rapid-Click Power Charge Box: BOT -->
+    <div id="bot-power-box" class="power-box power-box-bot hidden" aria-live="polite">
+      <div class="power-head">
+        <span class="power-title" id="bot-power-title">BOT POWER: 0 CLICKS</span>
+        <span class="power-timer" id="bot-power-timer">0.50s</span>
+      </div>
+      <div class="power-bar-track">
+        <div class="power-bar-fill" id="bot-power-bar"></div>
+      </div>
+      <div class="power-foot">
+        <span class="power-tier" id="bot-power-tier">SOFT</span>
+        <span class="power-note">CHARGING...</span>
+      </div>
+    </div>
+
+    <!-- 0.50s Rapid-Click Power Charge Box: PLAYER -->
+    <div id="player-power-box" class="power-box power-box-player hidden" aria-live="polite">
+      <div class="power-head">
+        <span class="power-title" id="player-power-clicks">CLICKS: 0</span>
+        <span class="power-timer" id="player-power-timer">0.50s</span>
+      </div>
+      <div class="power-bar-track">
+        <div class="power-bar-fill" id="player-power-bar"></div>
+      </div>
+      <div class="power-foot">
+        <span class="power-tier" id="player-power-tier">SOFT</span>
+        <span class="power-prompt">CLICK / SPACE!</span>
+      </div>
+    </div>
+
+    <!-- Bottom Serve / Status Prompt -->
+    <div id="serve-banner" class="serve-banner hidden">CLICK OR PRESS SPACE TO SERVE</div>
+
+    <!-- Clean Start Overlay -->
+    <div id="start-overlay" class="overlay">
+      <div class="modal-card">
+        <div class="modal-kicker">MONOTONE 3D EDITION</div>
+        <h1 class="modal-title">TOPSPIN</h1>
+        <div class="modal-rule"></div>
+
+        <ul class="controls-list">
+          <li><strong>AIM LEFT / RIGHT</strong><span>Move mouse or A / D / ← →</span></li>
+          <li><strong>SPIN CONTROL</strong><span>Mouse ↑ Topspin / ↓ Backspin (or W / S)</span></li>
+          <li><strong>0.50s POWER BOX</strong><span>Rapid Left-Click or Spacebar (0–8+ clicks)</span></li>
+          <li><strong>SERVE</strong><span>Click or press Spacebar</span></li>
+        </ul>
+
+        <div class="modal-diff-row">
+          <span class="modal-diff-label">BOT LEVEL</span>
+          <div class="diff-group" id="start-diff-group">
+            <button type="button" class="diff-btn" data-diff="hard">HARD</button>
+            <button type="button" class="diff-btn active" data-diff="superReflex">SUPER REFLEX</button>
+            <button type="button" class="diff-btn" data-diff="nightmare">NIGHTMARE</button>
+          </div>
+        </div>
+
+        <button type="button" class="play-btn" id="play-btn">PLAY</button>
+      </div>
+    </div>
+
+    <!-- Match End Overlay -->
+    <div id="gameover-overlay" class="overlay hidden">
+      <div class="modal-card">
+        <div class="modal-kicker">MATCH COMPLETE</div>
+        <h2 class="modal-title" id="gameover-title">PLAYER WINS!</h2>
+        <div class="gameover-score" id="gameover-score">11 - 7</div>
+        <p class="gameover-stats" id="gameover-stats"></p>
+        <button type="button" class="play-btn" id="gameover-rematch-btn">REMATCH</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
